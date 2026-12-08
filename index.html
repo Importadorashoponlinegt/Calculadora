@@ -83,7 +83,6 @@ input:focus,select:focus{outline:2px solid rgba(225,29,72,.15);border-color:var(
 <li>Estimado a pagar, el monto podría variar a su ingreso debido a variación del peso ó monto de factura según criterio del agente aduanero SAT.</li>
 <li>Calculo de impuestos en base al valor CIF.</li>
 <li>No se consolidan paquetes, se despachan conforme su llegada.</li>
-<li>Leer términos y condiciones y artículos con restricción de importación: <a href="https://wa.me/p/27300710436248434/50259656660" target="_blank" rel="noopener">https://wa.me/p/27300710436248434/50259656660</a></li>
 </ul>
 </div>
 </div>
@@ -122,11 +121,15 @@ const category=document.getElementById('category');
 const categorySearch=document.getElementById('categorySearch');
 const sortedCategories=Object.keys(tariffs).sort((a,b)=>a.localeCompare(b,'es'));
 
+function normalizeSearchText(value){
+ return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
+}
+
 function renderCategories(){
- const query=categorySearch.value.trim().toLocaleLowerCase('es');
+ const query=normalizeSearchText(categorySearch.value.trim());
  const selected=category.value;
  const matches=sortedCategories.filter(name=>
-   (name+' — '+tariffs[name]+'%').toLocaleLowerCase('es').includes(query)
+   normalizeSearchText(name+' — '+tariffs[name]+'%').includes(query)
  );
  category.innerHTML='';
  const placeholder=document.createElement('option');
