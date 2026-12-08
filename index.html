@@ -19,7 +19,7 @@ h1{margin:0;text-align:center;font-size:27px}
 label{font-size:14px;font-weight:700}
 input,select{width:100%;height:46px;border:1px solid #d1d5db;border-radius:10px;padding:0 12px;font-size:16px;background:#fff}
 input:focus,select:focus{outline:2px solid rgba(225,29,72,.15);border-color:var(--accent)}
-.hint{font-size:12px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}\n#categorySearch{margin-bottom:0}\n#category{margin-top:0}
 .btn{width:100%;height:48px;border:0;border-radius:11px;background:var(--accent);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:18px}
 .results{display:none;margin-top:23px;border-top:1px solid var(--line);padding-top:20px}
 .results h2{font-size:18px;margin:0 0 10px}
@@ -49,7 +49,9 @@ input:focus,select:focus{outline:2px solid rgba(225,29,72,.15);border-color:var(
 
 <div class="grid">
 <div class="field full">
-<label for="category">Tipo de artículo</label>
+<label for="categorySearch">Tipo de artículo</label>
+<input id="categorySearch" type="search" placeholder="Buscar categoría..." autocomplete="off" aria-label="Buscar tipo de artículo">
+<div class="hint">Escribe para filtrar las categorías o deja el buscador vacío para ver el listado completo con sus aranceles.</div>
 <select id="category"><option value="">Selecciona el tipo de artículo</option></select>
 </div>
 <div class="field">
@@ -117,9 +119,38 @@ const tariffs={
 "Videojuegos - Consola":15,"Zapatos de todo tipo":15};
 
 const category=document.getElementById('category');
-Object.keys(tariffs).sort((a,b)=>a.localeCompare(b,'es')).forEach(name=>{
- const o=document.createElement('option'); o.value=name; o.textContent=name+' — '+tariffs[name]+'%'; category.appendChild(o);
-});
+const categorySearch=document.getElementById('categorySearch');
+const sortedCategories=Object.keys(tariffs).sort((a,b)=>a.localeCompare(b,'es'));
+
+function renderCategories(){
+ const query=categorySearch.value.trim().toLocaleLowerCase('es');
+ const selected=category.value;
+ const matches=sortedCategories.filter(name=>
+   (name+' — '+tariffs[name]+'%').toLocaleLowerCase('es').includes(query)
+ );
+ category.innerHTML='';
+ const placeholder=document.createElement('option');
+ placeholder.value='';
+ placeholder.textContent=query ? 'Selecciona una categoría filtrada' : 'Selecciona el tipo de artículo';
+ category.appendChild(placeholder);
+
+ // Mantiene visible la categoría elegida aunque no coincida con una nueva búsqueda.
+ if(selected && !matches.includes(selected)){
+   const chosen=document.createElement('option');
+   chosen.value=selected;
+   chosen.textContent=selected+' — '+tariffs[selected]+'% (seleccionado)';
+   category.appendChild(chosen);
+ }
+ matches.forEach(name=>{
+   const option=document.createElement('option');
+   option.value=name;
+   option.textContent=name+' — '+tariffs[name]+'%';
+   category.appendChild(option);
+ });
+ category.value=selected;
+}
+categorySearch.addEventListener('input',renderCategories);
+renderCategories();
 
 const money=n=>'$'+n.toFixed(2);
 const quetzales=n=>'Q'+n.toFixed(2);
@@ -156,25 +187,24 @@ function calculate(){
  const range=CONFIG.freightRanges.find(r=>weight>=r.min&&weight<=r.max);
  if(!range){showError('El peso debe estar entre 1 y 119.99 libras.');return;}
 
- // Final agreed formula:
- // Seguro 1 = 2.2% del precio
- // CIF = producto + flete + seguro 1 (internal tax base only)
- // IVA = 12% sobre CIF + DAI
- // Arancel = tariff% CIF
- // Desaduanaje = Q28
- // Seguro = Q7.84 fijo
- // Product price is NOT added to import total.
+ // Fórmula:
+ // Seguro incluido en CIF = 2.2% del precio del artículo.
+ // CIF = producto + flete + seguro del 2.2% (base para impuestos).
+ // DAI = porcentaje de arancel aplicado al CIF.
+ // IVA = 12% sobre CIF + DAI.
+ // Seguro cobrado = 1% del CIF en quetzales, con mínimo de Q7.84.
+ // El precio del producto no se suma al total de importación.
  const freightUSD=weight*range.rate;
  const insurance1USD=product*CONFIG.insuranceRate;
  const cifUSD=product+freightUSD+insurance1USD;
  const dutyUSD=cifUSD*(tariffs[cat]/100);
  const vatUSD=(cifUSD+dutyUSD)*CONFIG.vatRate;
- const insurance2GTQ=7.84;
 
  const freightGTQ=freightUSD*CONFIG.exchangeRate;
  const vatGTQ=vatUSD*CONFIG.exchangeRate;
  const dutyGTQ=dutyUSD*CONFIG.exchangeRate;
- const insuranceGTQ=insurance2GTQ;
+ const cifGTQ=cifUSD*CONFIG.exchangeRate;
+ const insuranceGTQ=Math.max(cifGTQ*0.01,7.84);
  const totalGTQ=freightGTQ+vatGTQ+dutyGTQ+CONFIG.clearanceGTQ+insuranceGTQ;
  const productGTQ=product*CONFIG.exchangeRate;
  const grandTotalGTQ=productGTQ+totalGTQ;
